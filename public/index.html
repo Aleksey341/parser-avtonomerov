@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Парсер АВТОНОМЕРА777</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 Парсер АВТОНОМЕРА</h1>
+            <p>Автоматический сбор данных об объявлениях автомобильных номеров</p>
+        </div>
+
+        <div class="controls">
+            <h2 style="margin-bottom: 20px; color: #333;">Параметры парсинга</h2>
+
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="minPrice">Минимальная цена (₽)</label>
+                    <input type="number" id="minPrice" placeholder="0" value="0">
+                </div>
+                <div class="control-item">
+                    <label for="maxPrice">Максимальная цена (₽)</label>
+                    <input type="number" id="maxPrice" placeholder="10000000" value="10000000">
+                </div>
+            </div>
+
+
+            <div class="button-group">
+                <button class="btn-primary" id="startBtn" onclick="startParsing()">
+                    <span class="spinner" id="spinner" style="display: none; margin-right: 8px;"></span>
+                    Начать парсинг
+                </button>
+                <button class="btn-primary" id="continueBtn" onclick="continueParsing()" disabled style="display: none;">
+                    <span class="spinner" id="spinnerContinue" style="display: none; margin-right: 8px;"></span>
+                    ▶️ Продолжить (батч +3000)
+                </button>
+                <button class="btn-primary" id="resumeBtn" onclick="resumeParsing()" disabled style="display: none;">
+                    <span class="spinner" id="spinnerResume" style="display: none; margin-right: 8px;"></span>
+                    ▶️ Продолжить парсинг
+                </button>
+                <button class="btn-secondary" id="stopBtn" onclick="stopParsing()" disabled>
+                    Остановить
+                </button>
+                <button class="btn-export" id="exportBtn" onclick="exportData()" disabled>
+                    📥 Экспортировать
+                </button>
+            </div>
+        </div>
+
+        <div class="progress-section" id="progressSection">
+            <div class="progress-text">
+                <strong>Статус:</strong> <span id="statusText">Инициализация...</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text">
+                Статус: <strong id="sessionStatus">Выполняется...</strong> | Объявлений загружено: <strong id="loadedCount">0</strong> | 🔍 Найдено объявлений: <strong id="foundCount">0</strong> | ⏱️ Время парсинга: <strong id="parsingTimer">00:00</strong>
+            </div>
+            <div id="statusMessage"></div>
+        </div>
+
+        <div class="results-section">
+            <div class="results-header">
+                <h2>Результаты парсинга</h2>
+                <div style="color: #666; font-size: 14px;">
+                    Обновлено: <span id="lastUpdate">никогда</span>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('overview')">📊 Обзор</button>
+                <button class="tab-btn" onclick="switchTab('data')">📋 Данные</button>
+                <button class="tab-btn" onclick="switchTab('regions')">🌍 По регионам</button>
+                <button class="tab-btn" onclick="switchTab('instructions')">📖 Инструкция</button>
+            </div>
+
+            <div id="overview" class="tab-content active">
+                <div class="stats">
+                    <div class="stat-box">
+                        <div class="stat-value" id="totalCount">0</div>
+                        <div class="stat-label">Всего объявлений</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="avgPrice">₽0</div>
+                        <div class="stat-label">Средняя цена</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="minPriceResult">₽0</div>
+                        <div class="stat-label">Минимальная цена</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="maxPriceResult">₽0</div>
+                        <div class="stat-label">Максимальная цена</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="uniqueRegions">0</div>
+                        <div class="stat-label">Уникальных регионов</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="uniqueSellers">0</div>
+                        <div class="stat-label">Уникальных продавцов</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="data" class="tab-content">
+                <div class="filters">
+                    <div class="filter-row">
+                        <div class="filter-item" style="flex: 2;">
+                            <label for="searchFilter">Поиск по номеру или региону</label>
+                            <input type="text" id="searchFilter" placeholder="Введите для фильтрации...">
+                        </div>
+                        <div class="filter-item">
+                            <label for="statusFilter">Статус</label>
+                            <select id="statusFilter">
+                                <option value="">Все статусы</option>
+                                <option value="активно">Активно</option>
+                                <option value="снято">Снято</option>
+                            </select>
+                        </div>
+                        <div class="filter-buttons">
+                            <button class="btn-secondary" onclick="applyFilters()">Применить</button>
+                            <button class="btn-secondary" onclick="resetFilters()">Сброс</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive" id="tableContainer">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <h3>Нет данных</h3>
+                        <p>Нажмите "Начать парсинг" для загрузки объявлений</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="regions" class="tab-content">
+                <div class="table-responsive">
+                    <table id="regionsTable">
+                        <thead>
+                            <tr>
+                                <th class="sortable-header" onclick="sortRegionsTable('region')">📍 Регион <span id="regionSort"></span></th>
+                                <th class="sortable-header" onclick="sortRegionsTable('count')">📊 Объявлений <span id="countSort"></span></th>
+                                <th class="sortable-header" onclick="sortRegionsTable('avgPrice')">💰 Средняя цена <span id="avgPriceSort"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="regionsBody">
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: #999;">Нет данных</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="instructions" class="tab-content">
+                <div class="instructions-content">
+                    <h3>🚀 Быстрый старт</h3>
+                    <ol class="instructions-list">
+                        <li><strong>Установите параметры парсинга</strong> - укажите минимальную и максимальную цену в поле "Параметры парсинга"</li>
+                        <li><strong>Нажмите "Начать парсинг"</strong> - приложение начнет собирать данные об объявлениях автомобильных номеров</li>
+                        <li><strong>Отслеживайте прогресс</strong> - смотрите количество найденных объявлений и время парсинга в реальном времени</li>
+                        <li><strong>Экспортируйте результаты</strong> - скачайте данные в формате Excel (XLSX)</li>
+                    </ol>
+
+                    <h3>⚙️ Основные функции</h3>
+                    <div class="feature-list">
+                        <div class="feature-item">
+                            <strong>📊 Обзор</strong>
+                            <p>Статистика по собранным данным: общее количество объявлений, средняя/минимальная/максимальная цены, количество уникальных регионов и продавцов</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>📋 Данные</strong>
+                            <p>Полная таблица всех объявлений с возможностью сортировки по любой колонке. Клик на заголовок сортирует по возрастанию, повторный клик - по убыванию (как в Excel)</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>🌍 По регионам</strong>
+                            <p>Аналитика по регионам: количество объявлений в каждом регионе и средняя цена</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>💾 Экспортировать</strong>
+                            <p>Скачать все найденные объявления в файл Excel (XLSX) с правильным форматированием и разделением по колонкам</p>
+                        </div>
+                    </div>
+
+                    <h3>⏱️ Прогресс парсинга</h3>
+                    <div class="feature-list">
+                        <div class="feature-item">
+                            <strong>🔍 Найдено объявлений</strong>
+                            <p>Счетчик объявлений, обновляется в реальном времени каждые 500ms показывая точное количество найденных объявлений</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>⏱️ Время парсинга</strong>
+                            <p>Отображает время работы парсера в формате MM:SS (минуты:секунды). Начинает отсчет с 00:00 при запуске и сбрасывается при возобновлении</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>📈 Объявлений загружено</strong>
+                            <p>Количество объявлений, загруженных в текущую сессию парсинга (синхронизируется с сервером)</p>
+                        </div>
+                    </div>
+
+                    <h3>🎯 Режимы парсинга</h3>
+                    <div class="feature-list">
+                        <div class="feature-item">
+                            <strong>Начать парсинг</strong>
+                            <p>Запускает парсинг с начала. Загружает первые <strong>3000</strong> объявлений в батче. Параллельно использует <strong>1000</strong> одновременных запросов для максимального ускорения</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>Продолжить (батч +3000)</strong>
+                            <p>Загружает следующий батч из <strong>3000</strong> объявлений. Кнопка появляется автоматически когда батч готов. Таймер сбрасывается для каждого батча</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>Остановить</strong>
+                            <p>Останавливает текущий процесс парсинга. После остановки можно просмотреть собранные данные или продолжить парсинг нажав "Продолжить парсинг"</p>
+                        </div>
+                        <div class="feature-item">
+                            <strong>Продолжить парсинг</strong>
+                            <p>Возобновляет парсинг с момента остановки (без потери данных). Кнопка появляется после нажатия "Остановить"</p>
+                        </div>
+                    </div>
+
+                    <h3>💡 Особенности и советы</h3>
+                    <ul class="tips-list">
+                        <li><strong>Батч-обработка:</strong> Парсинг выполняется порциями по <strong>3000</strong> объявлений для стабильной работы</li>
+                        <li><strong>Параллельные запросы:</strong> Используются <strong>1000</strong> одновременных запросов для максимально быстрой загрузки данных (100x ускорение)</li>
+                        <li><strong>Сортировка:</strong> Кликните на любой заголовок колонки в таблице для сортировки. Повторный клик меняет порядок (▲/▼)</li>
+                        <li><strong>Экспорт:</strong> Данные экспортируются в Excel с сохранением всех колонок и форматирования</li>
+                        <li><strong>Real-time обновление:</strong> Счетчик найденных объявлений и статус обновляются каждые <strong>500ms</strong></li>
+                        <li><strong>Фильтрация:</strong> В таблице данных можно фильтровать по номеру, статусу и региону</li>
+                        <li><strong>Сохранение сессии:</strong> Каждый парсинг получает уникальный ID сессии для отслеживания</li>
+                    </ul>
+
+                    <h3>🔧 Технические параметры</h3>
+                    <div class="params-table">
+                        <div class="param-row">
+                            <span class="param-label">Размер батча:</span>
+                            <span class="param-value"><strong>3000</strong> объявлений</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-label">Параллельные запросы:</span>
+                            <span class="param-value"><strong>1000</strong> одновременно</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-label">Интервал обновления статуса:</span>
+                            <span class="param-value"><strong>500ms</strong></span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-label">Задержка между запросами:</span>
+                            <span class="param-value"><strong>50ms</strong></span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-label">Формат экспорта:</span>
+                            <span class="param-value">XLSX (Excel)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/main.js" defer></script>
+</body>
+</html>
